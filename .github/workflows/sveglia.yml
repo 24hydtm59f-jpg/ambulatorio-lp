@@ -1,0 +1,22 @@
+# Tiene attivo il progetto Supabase gratuito "AMB LP" (si mette in pausa dopo 7 giorni senza uso)
+# e tiene acceso questo stesso controllo (GitHub lo spegne dopo 60 giorni senza modifiche al repository).
+name: Sveglia database
+on:
+  schedule:
+    - cron: '23 6 * * *'      # ogni giorno alle 6:23 UTC
+  workflow_dispatch:
+permissions:
+  actions: write
+jobs:
+  sveglia:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Chiama il database
+        run: |
+          curl -fsS -X POST "https://qecexyvkygzpsjltznne.supabase.co/rest/v1/rpc/ping" \
+            -H "apikey: sb_publishable_phNmhXitm2g6myH15Buy6Q_SPPbHZQR" \
+            -H "Content-Type: application/json" -d '{}'
+      - name: Tieni acceso questo controllo
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/sveglia.yml/enable"
