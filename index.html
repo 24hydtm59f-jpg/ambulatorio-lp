@@ -344,8 +344,10 @@ main { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: m
 .statline .sl1 { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; }
 .statline .sl1 b { font-size: 20px; font-weight: 700; color: var(--ink-strong); }
 .statline p { margin: 0; font-size: 12px; color: var(--muted); }
-/* finestre basse (portatile 13", Safari con barre): la home resta in una sola schermata */
-@media (max-height: 860px) and (min-width: 901px) {
+/* la foto non supera mai un terzo del riquadro, così non finisce sotto le scritte */
+@media (min-width: 901px) { .id .photo { max-width: 34%; object-fit: contain; object-position: right bottom; } }
+/* finestre basse (portatile 13", Safari con barre) o strette (monitor 5:4 da 1280x1024, schermi ingranditi): home compatta */
+@media (max-height: 860px) and (min-width: 901px), (min-width: 901px) and (max-width: 1360px) {
   body[data-mode="home"] main { padding-block: 12px; }
   body[data-mode="home"] .home { min-height: calc(100dvh - var(--toph, 57px) - 24px); }
   .home, .cards2 { gap: 10px; }
@@ -363,7 +365,6 @@ main { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: m
   .act .stats { gap: 4px 10px; margin-top: 5px; padding-top: 7px; }
   .act .stats b { font-size: 15px; } .act .stats .slbl { font-size: 11px; margin-right: 5px; }
   .sedepick { padding: 10px 14px; gap: 6px; } .sedepick .btn { padding: 8px; font-size: 13px; }
-  .quickadd { display: none; }
   .card { padding: 10px 16px; gap: 5px; }
   .card .ch h3 { font-size: 14px; }
   .card .ch .lbl { font-size: 10px; }
@@ -374,6 +375,8 @@ main { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: m
   .wl .n, .wl2 .n { font-size: 13px; } .wl .n small, .wl2 .n small { font-size: 11px; }
   .sedebar { padding-top: 5px; font-size: 11px; gap: 6px 12px; }
   }
+
+@media (max-height: 860px) and (min-width: 901px) { .quickadd { display: none; } }
 
 /* area di lavoro */
 .backlink { display: inline-flex; align-items: center; gap: 5px; border: 0; background: transparent; padding: 0; margin: -22px 0 10px; font: 600 14px/1 var(--f); color: var(--ink); cursor: pointer; border-radius: 4px; }
