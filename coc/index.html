@@ -535,7 +535,7 @@ setInterval(async()=>{if(demo||Date.now()-ultimo<36e5)return;if(dv&&sporco)await
 const CID='https://qecexyvkygzpsjltznne.supabase.co',SK='sb_publishable_phNmhXitm2g6myH15Buy6Q_SPPbHZQR';let tok='',rin='',tokT=0,dv=null,dt0=0,salvando=false,mod=0,nuovoD=false;
 const sb=async(p,o={})=>{const r=await fetch(CID+p,{...o,headers:{apikey:SK,'Content-Type':'application/json',...(tok?{Authorization:'Bearer '+tok}:{}),...o.headers}});if(!r.ok){const e=new Error('errore '+r.status);e.s=r.status;throw e}return r.status==204?null:r.json()};
 const sess=r=>{tok=r.access_token;rin=r.refresh_token;tokT=Date.now()+(r.expires_in-90)*1000};
-const UTENTI={ pbedino: "dr.bedino@gmail.com" };
+const UTENTI={pbedino:"dr.bedino@gmail.com",pibedino:"dr.bedino@gmail.com"};
 async function entra(u,password){u=u.toLowerCase();const email=u.includes('@')?u:UTENTI[u];if(!email){const e=new Error('utente');e.s=400;throw e}tok='';sess(await sb('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email,password})}))}
 async function db(p,o){if(Date.now()>tokT){const r=rin;tok='';sess(await sb('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:JSON.stringify({refresh_token:r})}))}return sb('/rest/v1/'+p,o)}
 const b64=b=>{const a=new Uint8Array(b);let s='';for(let i=0;i<a.length;i+=32768)s+=String.fromCharCode(...a.subarray(i,i+32768));return btoa(s)},da64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer;
