@@ -2508,23 +2508,28 @@ function viewVisita() {
 }
 
 /* ---------- Consulta ---------- */
-function viewConsulta() {
-  if (!UI.pid) {
-    const all = Store.patients().map(p => ({ p, lv: lastVisit(p.id) }));
-    const f = UI.filter;
-    const q = (UI.q || "").trim().toLowerCase(), qd = q.replace(/\D/g, "");
-    const matchQ = p => !q || `${p.cognome} ${p.nome}`.toLowerCase().includes(q) || `${p.nome} ${p.cognome}`.toLowerCase().includes(q) || (qd.length >= 3 && (p.telefono || "").replace(/\D/g, "").includes(qd));
-    const srt = UI.sort === "cognome" ? "cognome" : "data";
-    const dir = UI.sortDir === -1 ? -1 : 1;
-    const byCognome = (a, b) => `${a.p.cognome} ${a.p.nome}`.localeCompare(`${b.p.cognome} ${b.p.nome}`, "it", { sensitivity: "base" }) * dir;
-    const byData = (a, b) => (f === "attesa" ? (a.p.chir.dal || "").localeCompare(b.p.chir.dal || "") : ((b.lv && b.lv.data) || "").localeCompare((a.lv && a.lv.data) || "")) * dir;
-    const rows = all.filter(({ p }) => (f === "tutti" || (p.chir && p.chir.stato === f)) && matchQ(p)).sort(srt === "cognome" ? byCognome : byData);
-    const n = s => all.filter(({ p }) => p.chir && p.chir.stato === s).length;
-    const col2Lbl = f === "tutti" ? "Diagnosi" : "Procedura", col4Lbl = f === "attesa" ? "In lista dal" : f === "operato" ? "Operato il" : "Ultima visita";
-    const sortArr = `<span class="sortarr" aria-hidden="true">${dir === -1 ? "▼" : "▲"}</span>`;
-    return `<div class="mainhead archhead"><h2><button type="button" class="backarrow" data-backhome="1" title="Home" aria-label="Home">${IC.arrowleft}</button>Archivio <span>· ${q ? `${rows.length} risultat${rows.length === 1 ? "o" : "i"}` : `${all.length} pazienti`}</span></h2>
-      <div class="mainsearch" data-searchslot></div></div>
-      <div class="panel list arows">${rows.length ? `<div class="arow ahead"><span class="ahdr">
+/* dati+righe dell'elenco Archivio: estratto a parte così la ricerca "a caldo" (vedi qInput) può
+   rigenerare solo l'elenco e il contatore, senza toccare #view/#searchwrap — su mobile spostare
+   nel DOM il campo con il focus fa chiudere la tastiera a ogni lettera digitata */
+function consultaData() {
+  const all = Store.patients().map(p => ({ p, lv: lastVisit(p.id) }));
+  const f = UI.filter;
+  const q = (UI.q || "").trim().toLowerCase(), qd = q.replace(/\D/g, "");
+  const matchQ = p => !q || `${p.cognome} ${p.nome}`.toLowerCase().includes(q) || `${p.nome} ${p.cognome}`.toLowerCase().includes(q) || (qd.length >= 3 && (p.telefono || "").replace(/\D/g, "").includes(qd));
+  const srt = UI.sort === "cognome" ? "cognome" : "data";
+  const dir = UI.sortDir === -1 ? -1 : 1;
+  const byCognome = (a, b) => `${a.p.cognome} ${a.p.nome}`.localeCompare(`${b.p.cognome} ${b.p.nome}`, "it", { sensitivity: "base" }) * dir;
+  const byData = (a, b) => (f === "attesa" ? (a.p.chir.dal || "").localeCompare(b.p.chir.dal || "") : ((b.lv && b.lv.data) || "").localeCompare((a.lv && a.lv.data) || "")) * dir;
+  const rows = all.filter(({ p }) => (f === "tutti" || (p.chir && p.chir.stato === f)) && matchQ(p)).sort(srt === "cognome" ? byCognome : byData);
+  const n = s => all.filter(({ p }) => p.chir && p.chir.stato === s).length;
+  return { all, f, q, srt, dir, rows, n };
+}
+function consultaCountHTML() { const { all, q, rows } = consultaData(); return q ? `${rows.length} risultat${rows.length === 1 ? "o" : "i"}` : `${all.length} pazienti`; }
+function consultaListHTML() {
+  const { f, q, srt, dir, rows, n } = consultaData();
+  const col2Lbl = f === "tutti" ? "Diagnosi" : "Procedura", col4Lbl = f === "attesa" ? "In lista dal" : f === "operato" ? "Operato il" : "Ultima visita";
+  const sortArr = `<span class="sortarr" aria-hidden="true">${dir === -1 ? "▼" : "▲"}</span>`;
+  return `${rows.length ? `<div class="arow ahead"><span class="ahdr">
           <button type="button" class="c c1 sortcol${srt === "cognome" ? " active" : ""}" data-sort="cognome" aria-label="Ordina per cognome">Paziente${srt === "cognome" ? sortArr : ""}</button><span class="c c2">${col2Lbl}</span><span class="c c3"><select class="statosel" data-selstato aria-label="Lista interventi chirurgici" title="Lista I.C.">
             <option value="tutti"${f === "tutti" ? " selected" : ""}>Lista I.C.</option>
             <option value="attesa"${f === "attesa" ? " selected" : ""}>In attesa (${n("attesa")})</option>
@@ -2542,7 +2547,13 @@ function viewConsulta() {
           <span class="c c2">${f === "tutti" ? (lv ? `<span class="dx2">${dxOrSummary(lv)}</span>` : '<span class="dx2 empty">Nessuna visita</span>') : `<span class="dx2">${esc(p.chir.procedura || "")}</span>`}</span>
           <span class="c c3">${f === "tutti" ? ic : ""}</span>
           <span class="c c4">${date}</span></button>${lv ? ibtn("trash", "Elimina l'ultima visita", `data-del="${lv.id}"`, "ghost xs delep") : `<span class="delep" aria-hidden="true"></span>`}</div>`; }).join("")
-        : `<div class="empty">${q ? "Nessun paziente trovato." : "Nessun paziente in questo elenco."}</div>`}</div>`;
+        : `<div class="empty">${q ? "Nessun paziente trovato." : "Nessun paziente in questo elenco."}</div>`}`;
+}
+function viewConsulta() {
+  if (!UI.pid) {
+    return `<div class="mainhead archhead"><h2><button type="button" class="backarrow" data-backhome="1" title="Home" aria-label="Home">${IC.arrowleft}</button>Archivio <span id="consultaCount">· ${consultaCountHTML()}</span></h2>
+      <div class="mainsearch" data-searchslot></div></div>
+      <div class="panel list arows" id="consultaList">${consultaListHTML()}</div>`;
   }
   const p = Store.patient(UI.pid); if (!p) { UI.pid = null; return viewConsulta(); }
   const v = UI.viewVid ? Store.visit(UI.viewVid) : null;
@@ -2842,7 +2853,14 @@ document.addEventListener("click", e => { const b = e.target.closest && e.target
 document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.dataset && e.target.dataset.addtxt) { e.preventDefault(); addInt(e.target.dataset.addtxt); } });
 
 function qInput() { hl = 0;
-  if (UI.mode === "consulta" && !UI.pid) { UI.q = $("q").value; $("drop").hidden = true; return render(); }
+  if (UI.mode === "consulta" && !UI.pid) {
+    UI.q = $("q").value; $("drop").hidden = true;
+    /* aggiorna solo contatore+elenco: niente render() completo, altrimenti il campo di ricerca
+       viene spostato nel DOM e su mobile la tastiera si chiude a ogni lettera digitata */
+    const cc = $("consultaCount"), cl = $("consultaList");
+    if (cc && cl) { cc.textContent = "· " + consultaCountHTML(); cl.innerHTML = consultaListHTML(); return; }
+    return render();
+  }
   renderDrop();
 }
 $("q").addEventListener("input", qInput);
