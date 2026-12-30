@@ -758,6 +758,7 @@ dialog.dlg-sm { width: min(420px, calc(100vw - 32px)); }
 .err { color: var(--amber); font-weight: 600; font-size: 14px; }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(80px + env(safe-area-inset-bottom, 0px)); background: var(--ink-strong); color: #fff; padding: 11px 18px; border-radius: 3px; font-size: 14px; font-weight: 600; z-index: 20; max-width: calc(100% - 32px); }
 .demo { font-size: 12px; color: var(--muted); }
+body.locked > *:not(#login) { visibility: hidden !important; }
 .login { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 16px; background: linear-gradient(155deg, #e6f5f2 0%, var(--aqua) 60%, #c9e8e2 100%); }
 .loginbox { width: min(380px, 100%); background: var(--surface); border-radius: 12px; padding: 30px; display: grid; gap: 16px; box-shadow: 0 20px 50px rgb(30 60 60 / .18); }
 .loginbox img { height: 56px; width: auto; justify-self: start; }
@@ -3425,8 +3426,42 @@ Sync.listeners.push(st => { const c = $("syncChip"); c.hidden = false; c.classNa
   c.innerHTML = `<i></i><span>${st === "errore" ? "Non salvato" : st === "salvataggio" ? "Salvataggio…" : "Aggiornato"}</span>`; });
 $("syncChip").addEventListener("click", () => { if (Sync.status() === "errore") Sync.retry(); });
 addEventListener("beforeunload", e => { if (Sync.pending || Sync.failed.length) { e.preventDefault(); e.returnValue = ""; } });
+/* ---------- Uscita automatica per inutilizzo (computer e telefono) ----------
+   L'ora dell'ultimo uso sta in localStorage: vale tra più schede e anche se la pagina viene chiusa e riaperta.
+   Se manca (dispositivo su cui si era entrati prima di questa funzione) si richiede la password. */
+const IDLE_MIN = 30, IDLE_KEY = "refertoLP.lastUse";
+const Idle = {
+  active: false, locked: false, last: 0,
+  read() { try { return +localStorage.getItem(IDLE_KEY) || 0; } catch (e) { return this.last; } },
+  touch(force) { const n = Date.now(); if (!force && n - this.last < 5000) return; this.last = n; try { localStorage.setItem(IDLE_KEY, String(n)); } catch (e) {} },
+  expired() { const d = Date.now() - this.read(); return d >= IDLE_MIN * 60000 || d < -60000; },
+  start() { this.active = true; this.touch(true); },
+  /* esce solo da questo dispositivo; toglie la sessione dal browser anche senza rete */
+  async signOut() { try { await Promise.race([sb.auth.signOut({ scope: "local" }), new Promise(r => setTimeout(r, 3000))]); } catch (e) {}
+    try { Object.keys(localStorage).filter(k => /^sb-.*auth-token/.test(k)).forEach(k => localStorage.removeItem(k)); } catch (e) {} },
+  ask() { document.body.classList.add("locked"); $("login").hidden = false; $("l-pass").value = "";
+    $("loginErr").textContent = `Sei uscito in automatico dopo ${IDLE_MIN} minuti di inutilizzo. Inserisci la password.`; $("loginErr").hidden = false; $("l-pass").focus(); },
+  async check() {
+    if (!this.active || !this.expired()) return false;
+    this.active = false;
+    /* modifiche non ancora salvate: la pagina resta in memoria, coperta, e si riprende da lì dopo la password */
+    this.locked = !!(UI.editVid || Sync.pending || Sync.failed.length);
+    document.querySelectorAll("dialog[open]").forEach(d => d.close());
+    this.ask(); await this.signOut();
+    if (!this.locked) { try { sessionStorage.setItem("refertoLP.idleOut", "1"); } catch (e) {} location.reload(); }
+    return true;
+  },
+};
+["pointerdown", "keydown"].forEach(t => addEventListener(t, e => { if (!Idle.active) return;
+  if (Idle.expired()) { e.preventDefault(); e.stopImmediatePropagation(); Idle.check(); } else Idle.touch(); }, true));
+addEventListener("wheel", () => { if (Idle.active && !Idle.expired()) Idle.touch(); }, { capture: true, passive: true });
+/* schermata coperta: il tocco che ha fatto scattare l'uscita non deve premere ciò che c'era sotto */
+addEventListener("click", e => { if (document.body.classList.contains("locked") && !(e.target.closest && e.target.closest("#login"))) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+setInterval(() => Idle.check(), 15000);
+["visibilitychange", "focus", "pageshow"].forEach(t => addEventListener(t, () => Idle.check(), true));
 async function enter(session) {
-  Store.userId = session.user.id; $("login").hidden = true;
+  Store.userId = session.user.id; $("login").hidden = true; document.body.classList.remove("locked"); Idle.start();
+  if (Idle.locked) { Idle.locked = false; if (Sync.failed.length) Sync.retry(); return; }
   $("view").innerHTML = '<p class="muted">Caricamento dell\'archivio…</p>';
   try { await Store.loadRemote(); Sync.notify(); render(); }
   catch (e) { $("view").innerHTML = `<p class="err">Non riesco a leggere l'archivio: ${esc(e.message || e)}. Controlla la connessione e ricarica la pagina.</p>`; }
@@ -3441,7 +3476,11 @@ $("loginForm").addEventListener("submit", async e => {
   if (error) { err.textContent = /invalid/i.test(error.message) ? "Utente o password non corretti." : "Accesso non riuscito: " + error.message; err.hidden = false; return; }
   enter(data.session);
 });
-(async () => { const { data } = await sb.auth.getSession(); if (data.session) enter(data.session); else { $("login").hidden = false; $("l-pass").focus(); } })();
+(async () => { const { data } = await sb.auth.getSession();
+  let idleOut = false; try { idleOut = !!sessionStorage.getItem("refertoLP.idleOut"); sessionStorage.removeItem("refertoLP.idleOut"); } catch (e) {}
+  if (data.session && !Idle.expired()) return enter(data.session);
+  if (data.session) { await Idle.signOut(); idleOut = true; }
+  if (idleOut) Idle.ask(); else { $("login").hidden = false; $("l-pass").focus(); } })();
 (async () => { downloads = window.claude && window.claude.use ? await window.claude.use("downloads") : null; })();
 } catch (err) { if (window.__bootShow) window.__bootShow("Errore all'avvio: " + (err && err.message) + "\n" + String(err && err.stack || "").split("\n").slice(0, 5).join("\n")); throw err; }
 })();
