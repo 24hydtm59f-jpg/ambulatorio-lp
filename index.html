@@ -2933,7 +2933,7 @@ function qInput() { hl = 0;
 $("q").addEventListener("input", qInput);
 $("q").addEventListener("keydown", e => {
   const opts = [...document.querySelectorAll("#drop .opt")];
-  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (!opts.length) return; hl = (hl + (e.key === "ArrowDown" ? 1 : -1) + opts.length) % opts.length; renderDrop(); }
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { if (!opts.length) return; e.preventDefault(); hl = (hl + (e.key === "ArrowDown" ? 1 : -1) + opts.length) % opts.length; renderDrop(); }
   if (e.key === "Enter") { e.preventDefault();
     if (UI.mode === "consulta" && !UI.pid) { const first = document.querySelector(".arows .aBtn"); if (first && $("q").value.trim()) pick(first.dataset.pid); return; }
     if (opts[hl]) selectFromSearch(opts[hl].dataset.pick); }
@@ -3552,4 +3552,16 @@ $("loginForm").addEventListener("submit", async e => {
 (async () => { downloads = window.claude && window.claude.use ? await window.claude.use("downloads") : null; })();
 } catch (err) { if (window.__bootShow) window.__bootShow("Errore all'avvio: " + (err && err.message) + "\n" + String(err && err.stack || "").split("\n").slice(0, 5).join("\n")); throw err; }
 })();
+</script>
+<style>.acapo{white-space:normal!important;overflow:visible!important;line-height:1.18!important;overflow-wrap:break-word}.wl .n,.wl .n small,.wl2 .n,.wl2 .n small,.hbars .hrow .hn,.opn,.opi,.ivname,.arow .name,.arow .meta2{text-overflow:clip}.kf:focus{outline:0!important;background:#dff1ec!important;box-shadow:0 0 0 4px #dff1ec;border-radius:4px}.aBtn.kf:focus{box-shadow:none}</style>
+<script>
+/* niente testi tagliati: prima si stringe il carattere, poi si va a capo. Frecce: su e giù tra le righe degli elenchi, Invio apre */
+(()=>{const F='.wl .n,.wl .n small,.wl2 .n,.wl2 .n small,.hbars .hn,.opn,.opi,.ivname,.arow .name,.arow .meta2,.aBtn span,.hmain span,.tr0 span,.tr0 small,.tr0 b';let q=0;
+const fit=()=>{q=0;const L=[];for(const e of document.querySelectorAll(F)){if(e.dataset.fit||!e.clientWidth)continue;const c=getComputedStyle(e);if(c.overflowX==='visible'||c.whiteSpace!=='nowrap')continue;if(e.scrollWidth>e.clientWidth)L.push([e,e.clientWidth/e.scrollWidth,parseFloat(c.fontSize)])}
+for(const[e,r,f]of L){e.dataset.fit=1;if(r>=.85&&f*r>=11)e.style.fontSize=Math.floor(f*r*10-1)/10+'px';else e.classList.add('acapo')}};
+new MutationObserver(()=>{if(!q)q=requestAnimationFrame(fit)}).observe(document.body,{childList:true,subtree:true});let w=innerWidth;addEventListener('resize',()=>{if(innerWidth===w)return;w=innerWidth;document.querySelectorAll('[data-fit]').forEach(e=>{delete e.dataset.fit;e.style.fontSize='';e.classList.remove('acapo')});fit()});
+const R='.aBtn,.wl>button,.wl2>button,.hmain,.tr0,.oprow .opn';
+document.addEventListener('keydown',e=>{const d={ArrowDown:1,ArrowUp:-1,PageDown:10,PageUp:-10}[e.key];if(!d||e.metaKey||e.ctrlKey||e.altKey||e.defaultPrevented)return;const t=e.target,cer=t.matches('input')&&/^(archQ|telQ)$|search|cerca/i.test(t.id+t.type+t.placeholder);if(t.isContentEditable||t.matches('textarea,select')||t.matches('input')&&!(cer&&d===1)||document.querySelector('dialog[open]')||!document.getElementById('login').hidden)return;
+const T=[...document.querySelectorAll(R)].filter(x=>x.offsetParent);if(!T.length)return;const a=t.closest(R);let L=T,i=-1;if(a){const s=a.closest('.arows,.wl,.wl2,.hist,.card,section')||document.body;L=T.filter(x=>s.contains(x)&&x.classList[0]===a.classList[0]);i=L.indexOf(a)}else{if(d<0)return;const c=T.find(x=>x.getAttribute('aria-current')==='true');i=c?T.indexOf(c):-1}
+const n=L[Math.max(0,Math.min(L.length-1,i<0?0:i+d))];e.preventDefault();n.classList.add('kf');n.focus({preventScroll:true});n.scrollIntoView({block:'nearest'})})})();
 </script>
