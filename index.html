@@ -767,6 +767,14 @@ dialog.dlg-sm { width: min(420px, calc(100vw - 32px)); }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(80px + env(safe-area-inset-bottom, 0px)); background: var(--ink-strong); color: #fff; padding: 11px 18px; border-radius: 3px; font-size: 14px; font-weight: 600; z-index: 20; max-width: calc(100% - 32px); }
 .demo { font-size: 12px; color: var(--muted); }
 body.locked > *:not(#login) { visibility: hidden !important; }
+.telm main, .telm main .wrap { padding-inline: 0; max-width: none; } .telm main { padding: 0 !important; } .telm .menudrop .mitem:not(#logout):not(#logoutBtn):not([id*="out"]):not([id*="sci"]), .telm .menudrop .msec { display: none; }
+.telm .top .tr { display: none; } .menudrop:not(.open) { box-shadow: none !important; }
+.tel { padding: 6px 18px 60px; font-size: 15px; } .tel button { font: inherit; color: inherit; background: none; border: 0; text-align: left; } .tel small { display: block; color: var(--muted); font-size: 13px; }
+.tcr { position: sticky; top: var(--telt, 0); z-index: 2; background: var(--bg); display: grid; grid-template-columns: minmax(0, 1fr) 118px; gap: 8px; padding: 8px 0; } .tcr input, .tcr select { height: 46px; width: 100%; border: 1px solid var(--line); border-radius: 9px; padding: 0 12px; font: inherit; font-size: 16px; background: #fff; color: var(--ink-strong); }
+.tsu { margin: 4px 0 6px; color: var(--muted); font-size: 14px; } .tel h2 { margin: 6px 0 2px; font-size: 22px; font-weight: 600; } .tel h4 { margin: 22px 0 4px; color: var(--mint-deep); font-size: 14px; font-weight: 600; }
+.tel .tr0 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) 66px; gap: 10px; align-items: center; width: 100%; min-height: 58px; padding: 8px 0; border-bottom: 1px solid var(--line); } .tel .tr0.v { grid-template-columns: 84px minmax(0, 1fr); } .tdx { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 14px; color: var(--ink); } .tda { text-align: right; font-size: 14px; }
+.tel .tbk { display: flex; align-items: center; gap: 7px; padding: 12px 0; color: var(--mint-deep); font-weight: 600; font-size: 16px; } .tbk svg { width: 20px; height: 20px; } .tel .tmo { width: 100%; text-align: center; color: var(--mint-deep); font-weight: 600; padding: 18px; } .tte { display: block; margin: 12px 0; padding: 14px; text-align: center; border-radius: 9px; background: var(--mint); color: var(--mint-ink); font-weight: 600; text-decoration: none; }
+.tre { margin-top: 14px; font-size: 16px; line-height: 1.5; } .tre p { margin: 0; overflow-wrap: anywhere; } .tre .g { height: 14px; } .tre .li { padding-left: 16px; text-indent: -10px; } .tre .li::before { content: "– "; }
 .login { position: fixed; inset: 0; z-index: 30; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(420px, 1fr); background: #fff; }
 .login[hidden] { display: none; }
 .logart { position: relative; overflow: hidden; background: linear-gradient(150deg, #e9f6f2 0%, #cfe9e1 55%, #a9d8c9 100%); }
@@ -2813,8 +2821,30 @@ function viewOperatoria() {
 
 /* ---------- Render ---------- */
 const autosize = t => { t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; };
+/* ---------- Telefono: solo elenco pazienti, visite e testo del referto (sola lettura) ---------- */
+const TELQ = matchMedia("(max-width: 759px), (max-height: 500px) and (pointer: coarse)");
+const TEL = { q: "", f: "", pid: null, vid: null, n: 60 };
+const telRows = () => { const q = TEL.q.trim(), base = q ? matches(q) : Store.patients(); return base.filter(p => !TEL.f || (p.chir && p.chir.stato === TEL.f)).map(p => ({ p, lv: lastVisit(p.id) })).sort((a, b) => ((b.lv && b.lv.data) || "").localeCompare((a.lv && a.lv.data) || "")); };
+function telList() {
+  const R0 = telRows(); $("telN").textContent = `${R0.length} pazient${R0.length === 1 ? "e" : "i"}`;
+  $("telL").innerHTML = R0.slice(0, TEL.n).map(({ p, lv }) => `<button type="button" class="tr0" data-tp="${p.id}"><span><b>${esc(p.cognome)}</b><small>${esc(p.nome)}</small></span><span class="tdx">${lv ? esc(dxLines(lv.conclusioni)[0] || (summaryOf(lv) !== "—" ? summaryOf(lv) : "")) : ""}</span><span class="tda">${lv ? sd(lv.data) : ""}<small>${lv ? esc(lv.sede || "") : ""}</small></span></button>`).join("") + (R0.length > TEL.n ? '<button type="button" class="tmo" data-tmore>Mostra altri</button>' : "") || '<p class="muted">Nessun paziente</p>';
+}
+function telRender() {
+  const p = TEL.pid && Store.patient(TEL.pid), v = TEL.vid && Store.visit(TEL.vid), back = t => `<button type="button" class="tbk" data-tback>${IC.arrowleft}${t}</button>`, V = $("view");
+  if (p && v) { V.innerHTML = `<div class="tel">${back("Visite")}<h2>${esc(p.cognome)} ${esc(p.nome)}</h2><p class="tsu">Visita del ${sd(v.data)}${v.sede ? ", " + esc(v.sede) : ""}${v.stato === "bozza" ? ", bozza" : ""}</p><div class="tre">${R.blocks(Object.assign(reportState(p, v), { cognome: "", nome: "" })).map(b => b.k === "gap" ? '<div class="g"></div>' : b.k === "li" ? `<p class="li">${esc(b.t)}</p>` : `<p>${b.runs.map(r => r.b ? `<b>${esc(r.t)}</b>` : esc(r.t)).join("")}</p>`).join("") || '<p class="muted">Referto vuoto</p>'}</div></div>`; return; }
+  if (p) { const a = age(p.nascita); V.innerHTML = `<div class="tel">${back("Elenco")}<h2>${esc(p.cognome)} ${esc(p.nome)}</h2><p class="tsu">${[itDate(p.nascita), a != null ? a + " anni" : ""].filter(Boolean).join(", ")}</p>${p.telefono ? `<a class="tte" href="tel:${esc(String(p.telefono).replace(/[^\d+]/g, ""))}">Chiama ${esc(fmtTel(p.telefono))}</a>` : ""}${p.chir ? `<p class="tsu">${p.chir.stato === "attesa" ? "In lista d’attesa" + (p.chir.dal ? " dal " + sd(p.chir.dal) : "") : "Operato" + (p.chir.operato_il ? " il " + sd(p.chir.operato_il) : "")}${p.chir.procedura ? ": " + esc(p.chir.procedura) : ""}</p>` : ""}<h4>Visite</h4>${Store.visitsOf(p.id).map(x => `<button type="button" class="tr0 v" data-tv="${x.id}"><span>${sd(x.data)}<small>${esc(x.sede || "")}</small></span><span class="tdx">${esc(dxLines(x.conclusioni)[0] || (summaryOf(x) !== "—" ? summaryOf(x) : "Apri"))}</span></button>`).join("") || '<p class="muted">Nessuna visita</p>'}</div>`; return; }
+  V.innerHTML = `<div class="tel"><div class="tcr"><input id="telQ" type="search" placeholder="Nome o telefono" aria-label="Cerca paziente" autocomplete="off"><select id="telF" aria-label="Mostra"><option value="">Tutti</option><option value="attesa">In lista</option><option value="operato">Operati</option></select></div><p class="tsu" id="telN"></p><div id="telL"></div></div>`;
+  $("telQ").value = TEL.q; $("telF").value = TEL.f; $("telQ").oninput = e => { TEL.q = e.target.value; TEL.n = 60; telList(); }; $("telF").onchange = e => { TEL.f = e.target.value; TEL.n = 60; telList(); }; telList();
+}
+const telBack = () => { if (TEL.vid) TEL.vid = null; else TEL.pid = null; render(); scrollTo(0, TEL.pid ? 0 : TEL.y || 0); };
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest(".tel button"); if (!b) return; const d = b.dataset;
+  if (d.tp || d.tv) { if (d.tp) { TEL.y = scrollY; TEL.pid = d.tp; } else TEL.vid = d.tv; try { history.pushState({ tel: 1 }, ""); } catch (x) {} render(); scrollTo(0, 0); }
+  else if ("tback" in d) { try { history.back(); } catch (x) { telBack(); } } else if ("tmore" in d) { TEL.n += 100; telList(); } });
+addEventListener("popstate", () => { if (TELQ.matches && (TEL.pid || TEL.vid)) telBack(); });
+TELQ.addEventListener("change", () => { if (Store.userId && !document.body.classList.contains("locked")) render(); });
 function render() {
-  const m = UI.mode;
+  const m = UI.mode; document.body.classList.toggle("telm", TELQ.matches);
+  if (TELQ.matches) { $("modeBtn").hidden = $("newPat").hidden = $("searchwrap").hidden = true; telRender(); return; }
   document.body.dataset.mode = m; document.documentElement.style.setProperty("--toph", document.querySelector(".top").offsetHeight + "px"); $("modeBtn").hidden = true; $("newPat").hidden = true;
   const sw = $("searchwrap"); if (sw.parentNode) sw.parentNode.removeChild(sw);
   $("view").innerHTML = m === "visita" ? viewVisita() : m === "consulta" ? viewConsulta() : m === "attivita" ? viewAttivita() : m === "operatoria" ? viewOperatoria() : viewHome();
