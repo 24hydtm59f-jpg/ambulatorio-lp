@@ -1,0 +1,5 @@
+<!doctype html><html lang="it"><meta charset="utf-8"><meta name="robots" content="noindex"><title>Date</title>
+<script>/* passa alla dashboard il foglio delle date, già pubblico sul sito. Nessun dato di pazienti. */
+const U="https://docs.google.com/spreadsheets/d/e/2PACX-1vQeh7lEALc9vuiQ7S4yiSJJkBdkiGsLNYC9FLGS-yrTkj0fWXMWAPq2ZGY4YEjdERmE08j596I4i3Mk/pub?gid=1957191880&single=true&output=csv";
+const via=()=>fetch(U,{cache:"no-store"}).then(r=>r.ok?r.text():Promise.reject()).then(t=>parent.postMessage({dateLP:t},"*")).catch(()=>parent.postMessage({dateLP:null},"*"));
+via();setInterval(via,1800000)</script></html>
