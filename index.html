@@ -1649,7 +1649,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     const L = lines(text); if (!L.length || !L.every(l => APR_LINE.test(l))) return text;
     const neg = [], pos = [];
     L.forEach(l => { const m = APR_LINE.exec(l), k = m[1].toUpperCase(), val = m[2].trim();
-      if (/^(nega|no)$/i.test(val)) neg.push(APR_NEG[k]); else pos.push(`${APR_POS[k]}: ${/^sì$/i.test(val) ? "sì" : val}`); });
+      if (k === "A" && /^nega allergie/i.test(val)) pos.unshift(val); else if (/^(nega|no)$/i.test(val)) neg.push(APR_NEG[k]); else pos.push(`${APR_POS[k]}: ${/^sì$/i.test(val) ? "sì" : val}`); });
     const nl = neg.length ? "nega " + (neg.length > 1 ? neg.slice(0, -1).join(", ") + " o " + neg[neg.length - 1] : neg[0]) : "";
     return [nl, ...pos].filter(Boolean).join("\n");
   }
@@ -1830,7 +1830,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     }
 
     /* ---- APR: voci grezze a punti, solo quelle compilate ---- */
-    titledSection("APR", lines(s.apr).map(t => ({ t, li: true })));
+    titledSection("APR", lines(s.apr).map(t => ({ t, li: t !== "–" })));
     /* ---- APP ---- */
     titledSection("APP", lines(s.app).map(t => ({ t })));
     /* ---- Esame obiettivo: distretto in grassetto, sempre a punti ---- */
@@ -1851,7 +1851,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     /* ---- integrazioni ---- */
     (s.integrazioni || []).forEach(a => titledSection("Integrazione del " + fmtDate(a.data), lines(a.testo).map(t => ({ t }))));
 
-    { const c = R - 21; doc.setTextColor("#000000"); doc.setFont("Mont", "normal"); doc.setFontSize(9.6); const t = "Dott. Paolo BEDINO", w = doc.getTextWidth(t); doc.text(t, c - w / 2, 273.5); doc.setLineWidth(0.2); doc.setDrawColor("#000000"); doc.line(c - w / 2, 274.3, c + w / 2, 274.3); doc.setFontSize(7.8); doc.text("Medico Chirurgo", c, 278, { align: "center" }); doc.text("O.M. CN n. 4797", c, 281.2, { align: "center" }); }
+    { const c = R - 21; doc.setTextColor("#000000"); doc.setFont("Mont", "normal"); doc.setFontSize(9.6); const t = "Dott. Paolo BEDINO", w = doc.getTextWidth(t); doc.text(t, c - w / 2, 273.5); doc.setLineWidth(0.2); doc.setDrawColor("#000000"); doc.line(c - w / 2, 274.3, c + w / 2, 274.3); doc.setFontSize(7.8); doc.text("Medico Chirurgo", c, 278, { align: "center" }); doc.text("O.M. CN n. 04797", c, 281.2, { align: "center" }); }
     /* QR: link al sito, solo sull'ultima pagina, allineato a sinistra */
     if (A.qr) {
       const QR = 13, qx = L, qy = 268.5 + (16 - QR) / 2;
@@ -2368,17 +2368,18 @@ const linesOf = s => (s || "").split("\n").map(x => x.trim()).filter(Boolean);
 const APR_RE = /^(A|P|M|IC|Allergie|Patologie croniche|Farmaci|Pregressi interventi)\s*:\s*(.*)$/i;
 const APR_KEY = l => { const k = l.toLowerCase(); return k === "a" || k === "allergie" ? "all" : k === "p" || k.startsWith("patologie") ? "cro" : k === "m" || k === "farmaci" ? "far" : "int"; };
 const APR_K = [["all", "A", "Allergie"], ["cro", "P", "Patologie croniche"], ["far", "M", "Terapia domiciliare"], ["int", "IC", "Interventi chirurgici"]];
-function parseApr(text) {
+const NG9 = "nega allergie a farmaci, metalli o medicazioni", chiudiApr = t => { const f = parseApr(t); if (!APR_K.some(([k]) => f[k].s)) return "–"; if (f.all.s !== "si") f.all = { s: "no", t: "" }; return composeApr(f); };
+function parseApr(text) { if (/^\s*[-–—]\s*$/.test(text || "")) text = "";
   const f = { all: { s: "", t: "" }, cro: { s: "", t: "" }, far: { s: "", t: "" }, int: { s: "", t: "" } }; const L = linesOf(text);
   if (!L.length) return f;
   if (!L.every(l => APR_RE.test(l))) { f.cro = { s: "si", t: L.join("; ") }; return f; }
   L.forEach(l => { const m = APR_RE.exec(l); const k = APR_KEY(m[1]), val = m[2].trim();
-    f[k] = /^(nega|no)$/i.test(val) ? { s: "no", t: "" } : { s: "si", t: /^sì$/i.test(val) ? "" : val }; });
+    f[k] = /^(nega|no)$/i.test(val) || (k === "all" && /^nega allergie/i.test(val)) ? { s: "no", t: "" } : { s: "si", t: /^sì$/i.test(val) ? "" : val }; });
   return f;
 }
 function composeApr(f) {
   const one = s => s.trim().replace(/\s*\n\s*/g, "; ");
-  return APR_K.map(([k, c]) => f[k].s === "no" ? `${c}: nega` : f[k].s === "si" ? `${c}: ${one(f[k].t) || "sì"}` : "").filter(Boolean).join("\n");
+  return APR_K.map(([k, c]) => f[k].s === "no" ? `${c}: ${k === "all" ? NG9 : "nega"}` : f[k].s === "si" ? `${c}: ${one(f[k].t) || "sì"}` : "").filter(Boolean).join("\n");
 }
 function aprFrom(box) {
   if (box.classList.contains("collapsed")) return box.dataset.aprRaw || "";
@@ -3638,7 +3639,7 @@ const Vx9 = (() => {
     const e = q(".x-el"); if (e) { e.onscroll = () => sfuma(e); e.addEventListener("transitionend", () => sfuma(e)); sfuma(e); }
   }
   const sfuma = e => { e.classList.toggle("giu", e.scrollHeight - e.scrollTop - e.clientHeight > 6); e.classList.toggle("su", e.scrollTop > 6); };
-  const pieno = k => !!(v[k] || "").trim(), daCopiare = x => CAMPI9.filter(([k]) => (x[k] || "").trim() && !pieno(k));
+  const pieno = k => !!(v[k] || "").trim(), daCopiare = x => CAMPI9.filter(([k]) => (x[k] || "").trim().replace(/^[–—-]$/, "") && !pieno(k));
   function vedi(vid) {
     const x = Store.visit(vid); if (!x) return; const i9 = ivOfVisit(x);
     q(".x-bin").children[1].innerHTML = `<div class="x-tg"><b>${sd(x.data)}</b><span>${x.stato === "bozza" ? "Bozza" : TIPI[x.tipo] || ""}${V}${esc(x.sede || "")}</span><button class="x-x" data-ind aria-label="Chiudi la visita" title="Chiudi">${X}</button>${dxLines(x.conclusioni).length ? `<p>${dxLines(x.conclusioni).map(esc).join("<br>")}</p>` : ""}</div><div class="x-tv x-sf">${CAMPI9.slice(1).map(([k, n]) => { const L = testi(x, k); return !L.length ? "" : `<section><h5>${n}<button data-c1="${vid}:${k}" title="Copia" aria-label="Copia ${n} nella visita di oggi">${I.copia}</button></h5><p>${L.map(l => grassetto(k, l)).join("<br>")}</p></section>`; }).join("")}${i9 ? `<section><h5>Intervento</h5><p>${esc(i9.procedura || "–")}${i9.classe ? ", classe " + esc(i9.classe) : ""}${i9.stato === "operato" ? "<br>Eseguito" + (i9.operato_il ? " il " + sd(i9.operato_il) : "") : ""}</p></section>` : ""}${(x.integrazioni || []).map(t => `<section><h5>Integrazione del ${sd(t.data)}</h5><p>${esc(t.testo)}</p></section>`).join("")}</div><div class="x-pie"><button class="x-rt" data-ct="${vid}"${daCopiare(x).length ? "" : " disabled"}>${I.copia}<span>Copia tutto</span></button>${x.stato === "chiusa" ? `<button class="x-ic" data-st="${vid}" title="Ristampa" aria-label="Ristampa">${IC.print}</button>` : ""}<button class="x-ic" data-el="${vid}" title="Elimina la visita" aria-label="Elimina la visita">${IC.trash}</button></div>`;
@@ -3692,14 +3693,16 @@ const Vx9 = (() => {
   function esci(f) {
     salva(); const via = () => { libero = true; try { f(); } finally { libero = false; } };
     if (!sporco()) { if (nuove.has(id) && !scritto()) { Store.delVisit(id); nuove.delete(id); } return via(); }
-    messaggio("Visita non salvata", (nuove.has(id) ? "Se esci senza salvare perdi tutto quello che hai scritto." : "Se esci senza salvare perdi le modifiche fatte adesso. La bozza torna com’era.") + (ivDi() && Store.db.settings.emailLavoro ? ` Se salvi, una copia va a ${esc(Store.db.settings.emailLavoro)}.` : ""), [["Esci senza salvare", "r", () => { butta(); via(); }], ["Salva", "m", () => { if (chiudi()) via(); }]]);
+    messaggio("Visita non salvata", (nuove.has(id) ? "Se esci senza salvare perdi tutto quello che hai scritto." : "Se esci senza salvare perdi le modifiche fatte adesso. La bozza torna com’era.") + (ivDi() && Store.db.settings.emailLavoro ? ` Se salvi, una copia va a ${esc(Store.db.settings.emailLavoro)}.` : "") + (dxLines(v.conclusioni).length && avvisoA() ? " Se salvi, in APR uscirà: " + NG9 + "." : ""), [["Esci senza salvare", "r", () => { butta(); via(); }], ["Salva", "m", () => { if (chiudi()) via(); }]]);
   }
   function butta() {
     clearTimeout(timer); if (nuove.has(id)) { Store.delVisit(id); nuove.delete(id); return; }
     Object.assign(v, JSON.parse(foto.v)); const i = ivDi(), o = foto.i; if (i && !o) Store.delIntervento(i.id); else if (o) { const x = i || Store.addIntervento(p.id, id, o.dal); Store.updIntervento(x.id, { procedura: o.procedura, classe: o.classe, diagnosi: o.diagnosi, dal: o.dal }); } Store.saveVisit(v);
   }
   function chiudi() { salva(); if (!dxLines(v.conclusioni).length) { toast("Scrivi la diagnosi prima di salvare."); chiudiIv(); fine(q('[data-l="conclusioni"]').querySelector("li")); return false; } const n = id; nuove.delete(n); libero = true; try { closeAndPrint(); } finally { libero = false; } return (Store.visit(n) || {}).stato === "chiusa"; }
-  function chiedi() { const m = Store.db.settings.emailLavoro; if (!dxLines(v.conclusioni).length) return chiudi(); messaggio("Salvare il referto?", `Si apre il PDF da stampare.${ivDi() && m ? ` Una copia va a ${esc(m)}.` : ""} Dopo puoi ancora correggerlo dall’archivio.`, [["Continua a scrivere", "", null], ["Salva", "m", () => { if (chiudi()) go({ mode: "visita", pid: null, vid: null, viewVid: null, pickPid: null, q: "" }); }]]); }
+  /* si legge prima di salvare: è una frase che finisce nel referto senza averla scritta */
+  const avvisoA = () => { const f = parseApr(v.apr); return f.all.s !== "si" && AP.some(([k]) => f[k].s) ? ` In APR uscirà: ${NG9}.` : ""; };
+  function chiedi() { const m = Store.db.settings.emailLavoro; if (!dxLines(v.conclusioni).length) return chiudi(); messaggio("Salvare il referto?", `Si apre il PDF da stampare.${ivDi() && m ? ` Una copia va a ${esc(m)}.` : ""}${avvisoA()} Dopo puoi ancora correggerlo dall’archivio.`, [["Continua a scrivere", "", null], ["Salva", "m", () => { if (chiudi()) go({ mode: "visita", pid: null, vid: null, viewVid: null, pickPid: null, q: "" }); }]]); }
 
   /* ---- montaggio ---- */
   function misura() { if (!host || !host.isConnected) return; const W = innerWidth, H = innerHeight, r0 = Math.min(W / 1470, H / 812), k = r0 < 1 ? Math.min(1, W / 1470, H / 712) : r0, w = Math.min(1900, Math.round(W / k)), h = Math.round(Math.min(1060, H / k)), a = q(".x-app"); a.style.cssText = `width:${w}px;height:${h}px;transform:translate(${Math.max(0, (W - w * k) / 2)}px,0) scale(${k});--c:${(w - 456) / 3}px`; qq("textarea").forEach(alto); qq(".x-sf").forEach(sfuma); }
@@ -4067,6 +4070,7 @@ function closeAndPrint() {
   const v = Store.visit(UI.vid); const p = Store.patient(v.patient_id);
   if (!dxLines(v.conclusioni).length) { toast("La Diagnosi è obbligatoria: compilala prima di chiudere il referto."); return; }
   if (!SECTIONS.some(k => (v[k] || "").trim())) { toast("Il referto è vuoto: compila almeno una sezione."); return; }
+  v.apr = chiudiApr(v.apr);
   Store.closeVisit(v.id);
   let msg = "Referto chiuso.";
   if (v.intervento) {
@@ -4202,7 +4206,7 @@ document.addEventListener("click", async e => {
     UI.editPatch = ev ? { tipo: ev.tipo, sede: ev.sede, data: ev.data } : null; window.scrollTo({ top: 0 }); return refreshViews(); }
   if (t.dataset.editsave) { const vv = Store.visit(t.dataset.editsave);
     const patch = {}; document.querySelectorAll("[data-ek]").forEach(x => patch[x.dataset.ek] = x.value);
-    const ab = document.querySelector('.aprbox[data-mode="edit"]'); if (ab) patch.apr = aprFrom(ab);
+    const ab = document.querySelector('.aprbox[data-mode="edit"]'); if (ab) { const a9 = aprFrom(ab); patch.apr = vv && composeApr(parseApr(vv.apr)) === a9 ? vv.apr : chiudiApr(a9); }
     const eb = document.querySelector('.eobox[data-mode="edit"]'); if (eb) patch.eo = eoFrom(eb);
     const db = document.querySelector('.dxbox[data-field="conclusioni"][data-mode="edit"]'); if (db) patch.conclusioni = dxFrom(db);
     const ib = document.querySelector('.dxbox[data-field="indicazioni"][data-mode="edit"]'); if (ib) patch.indicazioni = indFrom(ib);
